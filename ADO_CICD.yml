@@ -1,0 +1,67 @@
+trigger:
+  branches:
+    include:
+      - master
+
+pr:
+  branches:
+    include:
+      - master
+
+pool:
+  vmImage: "ubuntu-latest"
+
+variables:
+  - group: VG_DB_Bun
+
+stages:
+
+  - stage: Validate
+    displayName: "Validate (PR)"
+    condition: eq(variables['Build.Reason'], 'PullRequest')
+    jobs:
+      - job: ValidateBundle
+        steps:
+
+          - script: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+            displayName: "Install Databricks CLI"
+
+          - script: databricks bundle validate -t prod
+            displayName: "Validate (prod)"
+            workingDirectory: $(Build.SourcesDirectory)/AssBun_all
+            env:
+              DATABRICKS_HOST: $(DATABRICKS_HOST_PROD)
+              DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+              DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET)
+
+
+  - stage: DeployProd
+    displayName: "Deploy to PROD"
+    dependsOn: []
+    condition: |
+      and(
+        ne(variables['Build.Reason'], 'PullRequest'),
+        eq(variables['Build.SourceBranch'], 'refs/heads/master')
+      )
+    jobs:
+      - job: ProdDeploy
+        steps:
+
+          - script: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+            displayName: "Install Databricks CLI"
+
+          - script: databricks bundle validate -t prod
+            displayName: "Validate (prod)"
+            workingDirectory: $(Build.SourcesDirectory)/AssBun_all
+            env:
+              DATABRICKS_HOST: $(DATABRICKS_HOST_PROD)
+              DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+              DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET)
+
+          - script: databricks bundle deploy -t prod --auto-approve
+            displayName: "Deploy to PROD workspace"
+            workingDirectory: $(Build.SourcesDirectory)/AssBun_all
+            env:
+              DATABRICKS_HOST: $(DATABRICKS_HOST_PROD)
+              DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+              DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET)
